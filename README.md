@@ -1,13 +1,13 @@
 # 📈 Equity Research Tool
 
-An interactive FastAPI-based application that allows users to perform real-time analysis on financial news articles. It uses LangChain, Groq's LLaMA 3 model, FastEmbed embeddings, and FAISS to answer user questions based on the content of URLs provided.
+An interactive FastAPI-based application that allows users to perform real-time analysis on financial news articles. It uses LangChain, Groq's qwen3.8-27b model, FastEmbed embeddings, and FAISS to answer user questions based on the content of URLs provided.
 
 ---
 
 ## 🚀 Features
 
 - 🔗 Processes up to 50 latest financial news URLs
-- 🧠 Uses LLaMA 3 via Groq for intelligent question answering
+- 🧠 Uses qwen3.8-27b via Groq for intelligent question answering
 - 🧾 Splits and embeds content using FastEmbed
 - 🧱 Stores embeddings with FAISS vector store
 - 🔍 Enables question-answering with document references
