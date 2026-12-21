@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b101b">
+  <title>Equity Research Desk | Market Intelligence &amp; RAG</title>
+  <link rel="stylesheet" href="/static/styles.css?v=4">
+  <script src="/static/app.js?v=4" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-nav">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 19V11m5 8V6m5 13v-9m4 9V4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M3 20h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Equity Research Desk</span>
+          <span class="brand-sub">Financial News RAG &amp; Vector Intelligence</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <div id="api-pill" class="status-pill" title="FastAPI and Vector Store Status">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="api-pill-text">Connecting...</span>
+        </div>
+
+        <a href="#pipeline-section" class="btn-ghost mobile-jump" aria-label="Jump to pipeline and news corpus">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Corpus</span>
+        </a>
+
+        <button id="theme-toggle" class="btn-icon" type="button" aria-label="Toggle light or dark theme" title="Switch theme">
+          <svg id="theme-icon-sun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Workspace telemetry">
+      <article class="kpi-card">
+        <div class="kpi-label">Vector Index</div>
+        <div id="kpi-index-value" class="kpi-value">Checking...</div>
+        <div id="kpi-index-meta" class="kpi-meta">FAISS store status</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">Indexed Chunks</div>
+        <div id="kpi-chunks-value" class="kpi-value">—</div>
+        <div id="kpi-chunks-meta" class="kpi-meta">Latest embedding pass</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">News Corpus</div>
+        <div id="kpi-urls-value" class="kpi-value">—</div>
+        <div id="kpi-urls-meta" class="kpi-meta">Unique financial links</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">Last Pipeline Run</div>
+        <div id="kpi-run-value" class="kpi-value">—</div>
+        <div id="kpi-run-meta" class="kpi-meta">Waiting for telemetry</div>
+      </article>
+    </section>
+
+    <main class="desk-grid">
+      <section class="panel research-panel" aria-labelledby="research-heading">
+        <div class="panel-header">
+          <div>
+            <p class="panel-eyebrow">Analyst Terminal</p>
+            <h1 id="research-heading">Interrogate market coverage with grounded citations</h1>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="Query mode">
+            <button id="mode-query" class="mode-tab active" type="button" role="tab" aria-selected="true">
+              AI Research Brief
+            </button>
+            <button id="mode-retrieve" class="mode-tab" type="button" role="tab" aria-selected="false">
+              Vector Search
+            </button>
+          </div>
+        </div>
+
+        <p id="mode-description" class="mode-desc">
+          Synthesize executive answers from processed financial news articles via FastAPI and Groq LLM, complete with article citations.
+        </p>
+
+        <div class="prompt-chips" aria-label="Sample research questions">
+          <button class="chip" type="button" data-prompt="What are the key factors moving Sensex and Nifty in the latest market news?">
+            Sensex &amp; Nifty drivers
+          </button>
+          <button class="chip" type="button" data-prompt="Summarize recent brokerage buy/hold recommendations and target prices mentioned in the news.">
+            Brokerage stock picks
+          </button>
+          <button class="chip" type="button" data-prompt="What are the latest updates on IPOs, block deals, or promoter stake sales?">
+            IPOs &amp; block deals
+          </button>
+          <button class="chip" type="button" data-prompt="What impact could the India-US trade deal have on sectors, energy, and equity investors?">
+            Trade deal &amp; sectors
+          </button>
+        </div>
+
+        <form id="research-form" class="composer" novalidate>
+          <label class="sr-only" for="question-input">Research query</label>
+          <div class="textarea-frame">
+            <textarea
+              id="question-input"
+              rows="4"
+              placeholder="Ask about market movers, earnings, RBI policy, sector trends, or stock calls..."
+            ></textarea>
+            <div class="textarea-footer">
+              <span id="char-count" class="mono-meta">0 chars</span>
+              <span class="shortcut-hint">Ctrl + Enter to submit</span>
+            </div>
+          </div>
+
+          <div class="composer-actions">
+            <div class="composer-options">
+              <div id="topk-control" class="topk-group hidden">
+                <label for="topk-select">Top K chunks</label>
+                <select id="topk-select">
+                  <option value="2">2</option>
+                  <option value="4" selected>4</option>
+                  <option value="6">6</option>
+                  <option value="8">8</option>
+                </select>
+              </div>
+              <span id="grounding-note" class="grounding-note">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                Grounded in cached FAISS embeddings
+              </span>
+            </div>
+
+            <div class="action-buttons">
+              <button id="clear-input" class="btn-secondary" type="button">Clear</button>
+              <button id="submit-btn" class="btn-primary" type="submit">
+                <span class="btn-spinner hidden" aria-hidden="true"></span>
+                <span id="submit-label">Generate Brief</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <section id="output-region" class="output-region hidden" aria-live="polite">
+          <div class="output-header">
+            <div class="output-title-row">
+              <span id="output-badge" class="badge badge-accent">Research Brief</span>
+              <span id="output-meta" class="mono-meta"></span>
+            </div>
+            <button id="copy-output" class="btn-ghost hidden" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="2"/>
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+
+          <div id="answer-body" class="answer-body"></div>
+          <div id="chunks-list" class="chunks-list"></div>
+          <div id="sources-section" class="sources-section hidden">
+            <h2 class="sources-heading">Cited Source Articles</h2>
+            <div id="sources-list" class="sources-list"></div>
+          </div>
+        </section>
+
+        <section id="history-section" class="history-section hidden" aria-label="Recent session queries">
+          <div class="section-row">
+            <h2 class="subsection-title">Session History</h2>
+            <button id="clear-history" class="btn-link" type="button">Clear history</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+      </section>
+
+      <aside id="pipeline-section" class="panel pipeline-panel" aria-labelledby="pipeline-heading">
+        <div class="panel-header compact">
+          <div>
+            <p class="panel-eyebrow">Data &amp; Index Pipeline</p>
+            <h2 id="pipeline-heading">News Ingestion Control</h2>
+          </div>
+          <button id="refresh-status" class="btn-icon" type="button" title="Refresh workspace telemetry" aria-label="Refresh workspace telemetry">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <p class="pipeline-copy">
+          Scrape the latest 50 unique financial news links, split into 1,000-character chunks, and rebuild the local FAISS vector index.
+        </p>
+
+        <div class="pipeline-actions">
+          <button id="process-btn" class="btn-primary full-width" type="button">
+            <span class="btn-spinner hidden" aria-hidden="true"></span>
+            <span id="process-label">Process Latest URLs</span>
+          </button>
+          <button id="clear-cache-btn" class="btn-danger-outline full-width" type="button">
+            Clear Vector Cache
+          </button>
+        </div>
+
+        <div id="pipeline-banner" class="pipeline-banner hidden" aria-live="polite"></div>
+
+        <div class="metrics-block">
+          <h3 class="subsection-title">Latest Run Breakdown</h3>
+          <div id="metrics-list" class="metrics-list">
+            <p class="muted-empty">Loading run metrics...</p>
+          </div>
+        </div>
+
+        <div class="corpus-block">
+          <div class="section-row">
+            <h3 class="subsection-title">Source Feed Queue</h3>
+            <span id="feed-count" class="count-tag">0</span>
+          </div>
+          <label class="sr-only" for="feed-filter">Filter source URLs</label>
+          <input
+            id="feed-filter"
+            class="filter-input"
+            type="search"
+            placeholder="Filter articles (e.g. markets, ipo, bank)..."
+          >
+          <div id="feed-list" class="feed-list">
+            <p class="muted-empty">Loading tracked news URLs...</p>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>

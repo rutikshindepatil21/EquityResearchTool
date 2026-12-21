@@ -11,7 +11,6 @@ def get_urls(site_name:str):
         if href.startswith('http' ) and "moneycontrol" and 'news' and 'business' in href and not any(x in href for x in ['login', 'register', 'javascript', '#','gamechangers']):
          urls.append(href)
     return list(set(urls))
-get_urls('https://www.moneycontrol.com/')
 
 
 
