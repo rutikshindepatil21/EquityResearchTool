@@ -12,8 +12,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import FAISS
 from unstructured.partition.html import partition_html
 
-LATEST_URL_LIMIT = 10
-MAX_WORKERS = 2
+LATEST_URL_LIMIT = 3
+MAX_WORKERS = 1
 REQUEST_TIMEOUT_SECONDS = 15
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 
