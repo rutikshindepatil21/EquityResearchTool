@@ -21,7 +21,7 @@ An interactive FastAPI-based application that allows users to perform real-time 
 | Layer | Technology |
 |-------|------------|
 | Backend | [LangChain](https://github.com/langchain-ai/langchain) |
-| LLM | [Groq LLaMA 3 (8B)](https://groq.com/) |
+| LLM | [Groqqwen/qwen3.8-27b](https://groq.com/) |
 | Embeddings | [FastEmbed](https://qdrant.github.io/fastembed/) |
 | Vector Store | [FAISS](https://github.com/facebookresearch/faiss) |
 | UI/API | [FastAPI](https://fastapi.tiangolo.com/) |
