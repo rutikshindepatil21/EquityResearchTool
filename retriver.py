@@ -4,25 +4,44 @@ from __future__ import annotations
 
 import argparse
 import json
+import faiss
+import numpy as np
 import pickle
 import sys
 from pathlib import Path
 from typing import Any
 
-from langchain_core.documents import Document
+from fastembed import TextEmbedding
 
 from equity_tool.config import CACHE_FILE
 
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+
 
 def load_vectorstore(cache_path: str | Path = CACHE_FILE) -> Any:
-    """Load and return the pickled FAISS vector store from disk."""
+    """Load a raw FAISS cache or a legacy serialized vector store."""
     path = Path(cache_path)
     if not path.exists():
         raise FileNotFoundError(
             f"Vector store not found at '{path}'. Process URLs first."
         )
     with path.open("rb") as cache_file:
-        return pickle.load(cache_file)
+        cache = pickle.load(cache_file)
+    if isinstance(cache, dict):
+        if "index" not in cache or "chunks" not in cache:
+            raise ValueError("Cached vector store has an unsupported format.")
+        return cache
+
+    if not all(hasattr(cache, attribute) for attribute in (
+        "index",
+        "docstore",
+        "index_to_docstore_id",
+    )):
+        raise ValueError(
+            "Cached vector store has an unsupported format. Process URLs again "
+            "to rebuild the raw FAISS cache."
+        )
+    return cache
 
 
 def get_retriever(
@@ -30,26 +49,11 @@ def get_retriever(
     k: int = 4,
     search_type: str = "similarity",
 ) -> Any:
-    """Return a LangChain retriever backed by the cached vector store."""
+    """Return a raw-FAISS-backed retrieval callable."""
+    del search_type
     if k < 1:
         raise ValueError("k must be at least 1.")
-    vectorstore = load_vectorstore(cache_path)
-    return vectorstore.as_retriever(
-        search_type=search_type,
-        search_kwargs={"k": k},
-    )
-
-
-def _format_result(document: Document, score: float | None = None) -> dict[str, Any]:
-    metadata = dict(document.metadata or {})
-    result: dict[str, Any] = {
-        "content": document.page_content,
-        "source": str(metadata.get("source", "")),
-        "metadata": metadata,
-    }
-    if score is not None:
-        result["score"] = float(score)
-    return result
+    return lambda query: retrieve_documents(query, cache_path, k=k)
 
 
 def retrieve_documents(
@@ -65,13 +69,74 @@ def retrieve_documents(
     if k < 1:
         raise ValueError("k must be at least 1.")
 
-    vectorstore = load_vectorstore(cache_path)
-    if with_scores:
-        matches = vectorstore.similarity_search_with_score(cleaned_query, k=k)
-        return [_format_result(doc, score=score) for doc, score in matches]
+    cache = load_vectorstore(cache_path)
 
-    documents = vectorstore.similarity_search(cleaned_query, k=k)
-    return [_format_result(doc) for doc in documents]
+    if not isinstance(cache, dict):
+        index = cache.index
+        docstore = cache.docstore
+        index_to_docstore_id = cache.index_to_docstore_id
+        documents_by_id = getattr(docstore, "_dict", {})
+        model = getattr(cache, "embedding_function", None)
+        if model is None:
+            model = TextEmbedding(model_name=EMBEDDING_MODEL, lazy_load=True)
+            vector = np.asarray(
+                list(model.query_embed(cleaned_query)),
+                dtype="float32",
+            ).reshape(1, -1)
+        else:
+            vector = np.asarray(model.embed_query(cleaned_query), dtype="float32").reshape(1, -1)
+
+        result_count = min(k, index.ntotal)
+        scores, indices = index.search(vector, result_count)
+        results = []
+        for score, index_position in zip(scores[0], indices[0]):
+            if index_position < 0:
+                continue
+            document = documents_by_id.get(
+                index_to_docstore_id.get(int(index_position))
+            )
+            if document is None:
+                continue
+            metadata = dict(getattr(document, "metadata", {}) or {})
+            result = {
+                "content": str(getattr(document, "page_content", "")),
+                "source": str(metadata.get("source", "")),
+                "metadata": metadata,
+            }
+            if with_scores:
+                result["score"] = float(score)
+            results.append(result)
+        return results
+
+    index = cache["index"]
+    chunks = cache["chunks"]
+    if not isinstance(index, faiss.Index) or len(chunks) != index.ntotal:
+        raise ValueError("FAISS index and chunk metadata are inconsistent.")
+
+    model = TextEmbedding(model_name=EMBEDDING_MODEL, lazy_load=True)
+    vector = np.asarray(
+        list(model.query_embed(cleaned_query)),
+        dtype="float32",
+    ).reshape(1, -1)
+    faiss.normalize_L2(vector)
+
+    result_count = min(k, index.ntotal)
+    scores, indices = index.search(vector, result_count)
+    results = []
+    for score, chunk_index in zip(scores[0], indices[0]):
+        if chunk_index < 0:
+            continue
+        chunk = chunks[chunk_index]
+        metadata = dict(chunk.get("metadata", {}))
+        result = {
+            "content": str(chunk.get("content", "")),
+            "source": str(metadata.get("source", "")),
+            "metadata": metadata,
+        }
+        if with_scores:
+            result["score"] = float(score)
+        results.append(result)
+    return results
 
 
 def format_results(results: list[dict[str, Any]]) -> str:

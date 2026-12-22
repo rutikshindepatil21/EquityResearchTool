@@ -6,7 +6,6 @@ from functools import lru_cache
 from typing import List, Optional
 
 from dotenv import load_dotenv
-from langchain_classic.chains import RetrievalQAWithSourcesChain
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
 from starlette.concurrency import run_in_threadpool
@@ -28,7 +27,7 @@ from equity_tool.scheduler import job
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from retriver import load_vectorstore as load_cached_vectorstore, retrieve_documents
+from retriver import retrieve_documents
 
 
 def get_groq_api_key() -> str:
@@ -54,10 +53,6 @@ def get_topic_classifier_llm() -> ChatGroq:
     return ChatGroq(temperature=0, model_name="qwen/qwen3.8-27b")
 
 
-def load_vectorstore():
-    return load_cached_vectorstore(CACHE_FILE)
-
-
 def parse_sources(raw_sources) -> List[str]:
     if not raw_sources:
         return []
@@ -69,18 +64,34 @@ def parse_sources(raw_sources) -> List[str]:
 
 
 def answer_question(question: str) -> dict:
-    vectorstore = load_vectorstore()
-    chain = RetrievalQAWithSourcesChain.from_llm(
-        llm=get_answer_llm(),
-        retriever=vectorstore.as_retriever(),
+    matches = retrieve_documents(
+        question,
+        cache_path=CACHE_FILE,
+        k=4,
+        with_scores=True,
     )
-    return chain.invoke({"question": question})
+    context = "\n\n".join(
+        f"Source: {match['source']}\n{match['content']}"
+        for match in matches
+    )
+    sources = list(dict.fromkeys(
+        match["source"] for match in matches if match["source"]
+    ))
+    response = get_answer_llm().invoke([
+        SystemMessage(content=(
+            "Answer the user's question using only the provided context. "
+            "If the context does not contain the answer, say so. "
+            "At the end, list the source URLs under 'Sources:'; if none, write 'Sources: none'."
+        )),
+        HumanMessage(content=f"Context:\n{context}\n\nQuestion:\n{question}"),
+    ])
+    return {"answer": str(response.content), "sources": "\n".join(sources)}
 
 
 async def process_documents() -> ProcessResponse:
     metrics = ProcessingMetrics()
     try:
-        await run_in_threadpool(job)
+        await job()
         urls = await run_in_threadpool(read_latest_urls, URLS_FILE)
         if not urls:
             raise ValueError("No valid URLs found in data/daily_news_links.txt")
